@@ -321,7 +321,7 @@ Those obnoxious messages are intended for the development of this addon and mean
 
 #### A certain item is not showing up when I hover a slot. Why is that?
 
-GearMenu by default filters out items that are below uncommon (green) quality. This can be changed in the addon configuration settings in the option "Filter Item Quality".
+GearMenu by default filters out items that are below uncommon (green) quality. This can be changed in the addon configuration settings in the option "Filter Item Quality". Items with a "Use:" effect, such as the engineering trinkets, are always shown regardless of this setting.
 
 #### GearMenu failed to switch my item. What happened?
 

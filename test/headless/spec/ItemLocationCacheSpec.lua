@@ -164,7 +164,9 @@ describe("ItemLocationCache", function()
           local info = itemInfoById[itemId]
           if not info then return nil end
           return info.name, nil, info.quality, nil, nil, nil, nil, nil, info.equipSlot, info.icon
-        end
+        end,
+        -- no fixture item has an onUse effect, so the quality filter applies to all of them
+        GetItemSpell = function() return nil end
       }
     })
 

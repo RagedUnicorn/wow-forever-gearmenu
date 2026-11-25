@@ -130,6 +130,21 @@ function me.RequestBagUpdate()
 end
 
 --[[
+  Whether the item has an onUse effect
+
+  @param {number} itemId
+
+  @return {boolean}
+    true - if the item has an onUse effect
+    false - if the item has no onUse effect
+]]--
+local function HasOnUseEffect(itemId)
+  local spellName, spellId = C_Item.GetItemSpell(itemId)
+
+  return spellName ~= nil and spellId ~= nil
+end
+
+--[[
   Retrieve all items from inventory bags matching any type of
     INVTYPE_HEAD
     INVTYPE_NECK
@@ -156,6 +171,10 @@ end
     INVTYPE_RELIC
     INVTYPE_AMMO
 
+  Items below the configured quality filter are skipped unless they have an onUse effect. Many
+  usable items such as the engineering trinkets are of common quality and would otherwise never
+  be offered
+
   @param {table} inventoryType
 
   @return {table}
@@ -174,7 +193,7 @@ function me.GetItemsForInventoryType(inventoryType)
 
     for it = 1, #inventoryType do
       if equipSlot == inventoryType[it] then
-        if itemRarity >= mod.configuration.GetFilterItemQuality() then
+        if itemRarity >= mod.configuration.GetFilterItemQuality() or HasOnUseEffect(entry.itemId) then
           if not items[idx] then
             items[idx] = {}
           end
@@ -191,7 +210,7 @@ function me.GetItemsForInventoryType(inventoryType)
           idx = idx + 1
         else
           mod.logger.LogDebug(me.tag, "Ignoring item because its quality is lower than setting "
-            .. mod.configuration.GetFilterItemQuality())
+            .. mod.configuration.GetFilterItemQuality() .. " and it has no onUse effect")
         end
       end
     end
