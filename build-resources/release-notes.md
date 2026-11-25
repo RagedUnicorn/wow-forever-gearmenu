@@ -1,2 +1,3 @@
 # Bug Fixes
-* Fix a Lua error on every stun, fear, root or other loss of control effect ("attempted to index a table that cannot be indexed with secret keys"): WoW Forever now hides the kind of effect from addons, so GearMenu holds a queued item swap back until any loss of control effect ends - a root or silence now also delays the swap until it wears off
+* Fix engineering trinkets such as the Gnomish Net-o-Matic Projector and the Mechanical Dragonlings never showing up in the trinket menu or the gear bar: items with a "Use:" effect are now always listed, even when their quality is below the "Filter Item Quality" setting
+* Fix items missing from the trinket menu and the gear bar right after logging in: items whose data the game had not loaded yet were skipped silently, they now show up as soon as the data arrives
