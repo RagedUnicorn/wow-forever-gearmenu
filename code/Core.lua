@@ -279,6 +279,16 @@ local function OnPlayerTargetChanged()
 end
 
 --[[
+  Refresh the item menus once requested item data arrived.
+
+  @param {number} itemId
+  @param {boolean} success
+]]--
+local function OnItemInfoReceived(itemId, success)
+  me.itemManager.OnItemInfoReceived(itemId, success)
+end
+
+--[[
   Addon load
 
   @param {table} self
@@ -292,6 +302,8 @@ function me.OnLoad(self)
   me.event.Register("BAG_UPDATE", OnBagUpdate, { gated = true })
   -- Fires when an item gets locked or unlocked while items are moved around
   me.event.Register("ITEM_LOCK_CHANGED", OnItemLockChanged, { gated = true })
+  -- Fires when the client received the data of an item, e.g. after C_Item.RequestLoadItemDataByID
+  me.event.Register("GET_ITEM_INFO_RECEIVED", OnItemInfoReceived, { gated = true })
   --[[
     Fires when the player equips or unequips an item
     This is already filtered for the player only and seems to work better than UNIT_INVENTORY_CHANGED

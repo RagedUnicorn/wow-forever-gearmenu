@@ -70,6 +70,8 @@ local unequipFailureMessages = {
 }
 
 local bagUpdatePending = false
+-- itemIds whose item data was requested from the server because it was not yet cached by the client
+local pendingItemData = {}
 
 --[[
   Surface an aborted swap to the user with a localized chat message. The combatQueue guard
@@ -127,6 +129,38 @@ function me.RequestBagUpdate()
       mod.trinketMenu.UpdateTrinketMenu()
     end
   end)
+end
+
+--[[
+  Request the item data of an item that is not yet cached by the client. C_Item.GetItemInfo
+  returns nil for such an item until GET_ITEM_INFO_RECEIVED fired for it
+
+  @param {number} itemId
+]]--
+local function RequestItemData(itemId)
+  if pendingItemData[itemId] then return end
+
+  mod.logger.LogDebug(me.tag, "Requesting missing item data for item: " .. itemId)
+  pendingItemData[itemId] = true
+  C_Item.RequestLoadItemDataByID(itemId)
+end
+
+--[[
+  Refresh the item menus once the data of an item requested through RequestItemData arrived.
+  GET_ITEM_INFO_RECEIVED fires for every item the client loads, only the requested ones are
+  considered
+
+  @param {number} itemId
+  @param {boolean} success
+]]--
+function me.OnItemInfoReceived(itemId, success)
+  if not pendingItemData[itemId] then return end
+
+  pendingItemData[itemId] = nil
+
+  if success then
+    me.RequestBagUpdate()
+  end
 end
 
 --[[
@@ -190,6 +224,11 @@ function me.GetItemsForInventoryType(inventoryType)
 
   for _, entry in ipairs(mod.itemLocationCache.GetBagEntries()) do
     local itemName, _, itemRarity, _, _, _, _, _, equipSlot, itemIcon = C_Item.GetItemInfo(entry.itemId)
+
+    if itemName == nil then
+      RequestItemData(entry.itemId)
+      equipSlot = nil -- skip until the item data arrived, me.OnItemInfoReceived triggers a refresh
+    end
 
     for it = 1, #inventoryType do
       if equipSlot == inventoryType[it] then

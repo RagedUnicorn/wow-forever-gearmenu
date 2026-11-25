@@ -30,6 +30,8 @@
     - the quality filter drops items below the configured quality
     - items with an onUse effect are listed regardless of the quality filter (engineering
       trinkets are of common quality)
+    - items whose data is not yet cached by the client are requested and the menus refresh once
+      GET_ITEM_INFO_RECEIVED delivered the data (itemManager.OnItemInfoReceived)
 
   The bag contents come from a stubbed mod.itemLocationCache.GetBagEntries; item data from a
   per-test `itemInfoById` fixture backing the C_Item stubs.
@@ -47,6 +49,10 @@ describe("ItemManager GetItemsForInventoryType", function()
   local itemInfoById
   -- backs the mod.configuration stub
   local filterItemQuality
+  -- itemIds passed to C_Item.RequestLoadItemDataByID
+  local requestedItemIds
+  -- number of menu refreshes requested through itemManager.RequestBagUpdate
+  local bagUpdateRequests
 
   local TRINKET = { "INVTYPE_TRINKET" }
 
@@ -69,6 +75,8 @@ describe("ItemManager GetItemsForInventoryType", function()
     bagEntries = {}
     itemInfoById = {}
     filterItemQuality = 2
+    requestedItemIds = {}
+    bagUpdateRequests = 0
 
     previousModules = {
       logger = rggm.logger,
@@ -88,6 +96,9 @@ describe("ItemManager GetItemsForInventoryType", function()
           local info = itemInfoById[itemId]
           if not info or not info.spellId then return nil end
           return info.name .. " effect", info.spellId
+        end,
+        RequestLoadItemDataByID = function(itemId)
+          table.insert(requestedItemIds, itemId)
         end
       }
     })
@@ -103,6 +114,7 @@ describe("ItemManager GetItemsForInventoryType", function()
 
     dofile("code/ItemManager.lua")
     itemManager = rggm.itemManager
+    itemManager.RequestBagUpdate = function() bagUpdateRequests = bagUpdateRequests + 1 end
 
     rggm.itemLocationCache = {
       GetBagEntries = function() return bagEntries end
@@ -143,6 +155,62 @@ describe("ItemManager GetItemsForInventoryType", function()
       addBagItem(102, { name = "Usable Ring", quality = 1, equipSlot = "INVTYPE_FINGER", icon = 1, spellId = 1 })
 
       assert.are.same({}, listedIds(itemManager.GetItemsForInventoryType(TRINKET)))
+    end)
+  end)
+
+  describe("item data not yet loaded", function()
+    local function addUncachedBagItem(itemId)
+      table.insert(bagEntries, { bagNumber = 0, bagPos = #bagEntries + 1, itemId = itemId })
+    end
+
+    it("skips the item and requests its data", function()
+      addUncachedBagItem(200)
+
+      assert.are.same({}, listedIds(itemManager.GetItemsForInventoryType(TRINKET)))
+      assert.are.same({ 200 }, requestedItemIds)
+    end)
+
+    it("requests the data of an item only once while it is pending", function()
+      addUncachedBagItem(200)
+
+      itemManager.GetItemsForInventoryType(TRINKET)
+      itemManager.GetItemsForInventoryType(TRINKET)
+
+      assert.are.same({ 200 }, requestedItemIds)
+    end)
+
+    it("refreshes the menus once the requested item data arrived", function()
+      addUncachedBagItem(200)
+      itemManager.GetItemsForInventoryType(TRINKET)
+
+      itemManager.OnItemInfoReceived(200, true)
+
+      assert.are.equal(1, bagUpdateRequests)
+    end)
+
+    it("lists the item on the refresh after its data arrived", function()
+      addUncachedBagItem(200)
+      itemManager.GetItemsForInventoryType(TRINKET)
+
+      itemInfoById[200] = { name = "Late Trinket", quality = 3, equipSlot = "INVTYPE_TRINKET", icon = 1 }
+      itemManager.OnItemInfoReceived(200, true)
+
+      assert.are.same({ 200 }, listedIds(itemManager.GetItemsForInventoryType(TRINKET)))
+    end)
+
+    it("ignores item data the addon did not request", function()
+      itemManager.OnItemInfoReceived(300, true)
+
+      assert.are.equal(0, bagUpdateRequests)
+    end)
+
+    it("does not refresh when loading the requested item data failed", function()
+      addUncachedBagItem(200)
+      itemManager.GetItemsForInventoryType(TRINKET)
+
+      itemManager.OnItemInfoReceived(200, false)
+
+      assert.are.equal(0, bagUpdateRequests)
     end)
   end)
 end)
